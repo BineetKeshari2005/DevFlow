@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-default-type=module --experimental-strip-types --test src/lib/github/pull-requests.test.ts src/lib/ai/review-validation.test.ts",
+    "test": "node --experimental-default-type=module --experimental-strip-types --test src/lib/github/pull-requests.test.ts src/lib/ai/review-validation.test.ts src/lib/ai/issue-schema.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev"

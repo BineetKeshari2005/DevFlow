@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, GitBranch, GitFork, LoaderCircle, Star } from "lucide-react";
 import { PullRequestPanel } from "@/components/repositories/pull-request-panel";
+import { IssueExplainerPanel } from "@/components/repositories/issue-explainer-panel";
 
 type Repository = {
   repositoryId: string;
@@ -44,6 +45,7 @@ export function RepositoryDetails({ owner, repo }: { owner: string; repo: string
             <div className="mt-7 grid gap-3 border-t border-white/[0.06] pt-6 sm:grid-cols-4"><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Visibility</p><p className="mt-1.5 text-xs font-medium text-slate-300">Public</p></div><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Primary language</p><p className="mt-1.5 text-xs font-medium text-slate-300">{repository.language || "Not detected"}</p></div><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Default branch</p><p className="mt-1.5 text-xs font-medium text-slate-300">{repository.defaultBranch}</p></div><div className="flex items-end gap-4 text-xs text-slate-400"><span className="inline-flex items-center gap-1.5"><Star size={13} /> {repository.stars}</span><span className="inline-flex items-center gap-1.5"><GitFork size={13} /> {repository.forks}</span></div></div>
           </div>
           <PullRequestPanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
+          <IssueExplainerPanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
         </>}
       </div>
     </main>

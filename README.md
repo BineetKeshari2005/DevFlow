@@ -55,7 +55,7 @@ For a local demo without GitHub OAuth, set `LOCAL_ADMIN_NAME` and `LOCAL_ADMIN_P
 
 ## Current scope
 
-Phase 2 provides GitHub sign-in, a localhost-only manual demo login, account status, public repository synchronization, repository search, and repository detail pages. Phase 3 adds pull request listing and an evidence-based AI review. The review provider is modular and currently includes an OpenAI-compatible adapter. Private repository access, issue explanations, commit messages, and daily reports are not enabled yet. The repository list is capped at 500 entries per sync, and review context is bounded to 100 files and 60,000 diff characters.
+Phase 2 provides GitHub sign-in, a localhost-only manual demo login, account status, public repository synchronization, repository search, and repository detail pages. Phase 3 adds pull request listing and an evidence-based AI review. Phase 4 adds issue listing and AI-generated explanations with implementation steps, test ideas, edge cases, and explicitly labeled root-cause hypotheses. The AI provider is modular and currently includes an OpenAI-compatible adapter. Private repository access, commit messages, and daily reports are not enabled yet. The repository list is capped at 500 entries per sync, and PR review context is bounded to 100 files and 60,000 diff characters.
 
 ## Checks
 

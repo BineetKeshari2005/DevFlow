@@ -7,6 +7,7 @@ import { generateCommitMessage } from "@/lib/ai/commit-message";
 import { db } from "@/lib/db";
 import { githubErrorResponse, githubRequest } from "@/lib/github/client";
 import { GitHubCommitSchema, prepareCommitDiff } from "@/lib/github/commits";
+import { readJsonLimited } from "@/lib/http/read-json-limited";
 
 const RequestSchema = z.object({
   repositoryId: z.string().min(1).max(64),
@@ -19,8 +20,9 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Sign in with GitHub to continue." }, { status: 401 });
-  if (Number(request.headers.get("content-length") || 0) > 60_000) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
-  const body = RequestSchema.safeParse(await request.json().catch(() => null));
+  const requestBody = await readJsonLimited(request, 60_000);
+  if (requestBody.status === "too_large") return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const body = RequestSchema.safeParse(requestBody.status === "ok" ? requestBody.value : null);
   if (!body.success) return NextResponse.json({ error: "Provide one repository and either a diff (up to 50,000 characters) or a GitHub commit." }, { status: 400 });
 
   let provider;

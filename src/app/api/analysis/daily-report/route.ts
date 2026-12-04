@@ -7,6 +7,7 @@ import { generateDailyReport } from "@/lib/ai/daily-report";
 import { db } from "@/lib/db";
 import { githubErrorResponse, githubRequest } from "@/lib/github/client";
 import { GitHubEventsSchema, normalizeGitHubEvents } from "@/lib/github/activity";
+import { readJsonLimited } from "@/lib/http/read-json-limited";
 
 const DateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -18,8 +19,9 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Sign in with GitHub to generate a daily report." }, { status: 401 });
-  if (Number(request.headers.get("content-length") || 0) > 4_096) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
-  const body = RequestSchema.safeParse(await request.json().catch(() => null));
+  const requestBody = await readJsonLimited(request, 4_096);
+  if (requestBody.status === "too_large") return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const body = RequestSchema.safeParse(requestBody.status === "ok" ? requestBody.value : null);
   if (!body.success) return NextResponse.json({ error: "Choose a valid start and end date." }, { status: 400 });
 
   const from = new Date(`${body.data.from}T00:00:00.000Z`);

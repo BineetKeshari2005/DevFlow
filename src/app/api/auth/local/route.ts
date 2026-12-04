@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { setSessionCookie } from "@/lib/auth/session";
 import { db } from "@/lib/db";
+import { readJsonLimited } from "@/lib/http/read-json-limited";
 
 const LoginSchema = z.object({
   name: z.string().trim().min(1).max(64),
@@ -23,7 +24,9 @@ export async function POST(request: NextRequest) {
   const configuredPassword = process.env.LOCAL_ADMIN_PASSWORD;
   if (!configuredName || !configuredPassword) return NextResponse.json({ error: "Local admin credentials are not configured." }, { status: 503 });
 
-  const parsedBody = LoginSchema.safeParse(await request.json().catch(() => null));
+  const requestBody = await readJsonLimited(request, 4_096);
+  if (requestBody.status === "too_large") return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const parsedBody = LoginSchema.safeParse(requestBody.status === "ok" ? requestBody.value : null);
   if (!parsedBody.success) return NextResponse.json({ error: "Enter a name and password." }, { status: 400 });
 
   const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.nextUrl.hostname;

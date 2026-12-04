@@ -8,6 +8,7 @@ import { reviewPullRequest } from "@/lib/ai/pull-request-review";
 import { validateReviewCitations } from "@/lib/ai/review-validation";
 import { githubErrorResponse, githubRequest } from "@/lib/github/client";
 import { preparePullRequestContext, PullRequestFileSchema, PullRequestSchema } from "@/lib/github/pull-requests";
+import { readJsonLimited } from "@/lib/http/read-json-limited";
 
 const RequestSchema = z.object({
   repositoryId: z.string().min(1).max(64),
@@ -19,8 +20,9 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Sign in with GitHub to continue." }, { status: 401 });
-  if (Number(request.headers.get("content-length") || 0) > 4_096) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
-  const body = RequestSchema.safeParse(await request.json().catch(() => null));
+  const requestBody = await readJsonLimited(request, 4_096);
+  if (requestBody.status === "too_large") return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const body = RequestSchema.safeParse(requestBody.status === "ok" ? requestBody.value : null);
   if (!body.success) return NextResponse.json({ error: "Choose a repository and valid pull request." }, { status: 400 });
 
   let provider;

@@ -21,6 +21,7 @@ import {
 import type { ReactNode } from "react";
 import { GitHubConnectionPanel } from "@/components/dashboard/github-connection-panel";
 import { DailyReportPanel } from "@/components/dashboard/daily-report-panel";
+import { AnalysisHistoryPanel } from "@/components/dashboard/analysis-history-panel";
 import { RepositoryBrowser } from "@/components/repositories/repository-browser";
 
 const tools = [
@@ -157,11 +158,8 @@ export default function Home() {
             </div>
           </section>
 
-          <section id="history" className="rounded-2xl border border-white/[0.07] bg-[#101318]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4"><div><h2 className="text-sm font-semibold text-white">Recent activity</h2><p className="mt-1 text-xs text-slate-500">Repository events and saved analyses will show up here.</p></div><button className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-3 py-2 text-[11px] text-slate-400 transition hover:bg-white/[0.04]"><Clock3 size={13} /> Last 7 days <ChevronDown size={13} /></button></div>
-            <div className="flex flex-col items-center px-5 py-10 text-center"><div className="mb-3 grid size-10 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-slate-500"><Activity size={17} /></div><h3 className="text-xs font-medium text-slate-300">Nothing to show yet</h3><p className="mt-1.5 max-w-sm text-[11px] leading-5 text-slate-600">Repository activity and saved AI analyses will appear here as those workflows are added.</p></div>
-          </section>
-          <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-700"><span>DevFlow workspace · Phase 6</span><span>Read-only by design <span className="mx-1.5 text-slate-800">·</span> AI results will be clearly labeled</span></footer>
+          <AnalysisHistoryPanel />
+          <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-700"><span>DevFlow workspace · Phase 7</span><span>Read-only by design <span className="mx-1.5 text-slate-800">·</span> AI results will be clearly labeled</span></footer>
         </div>
       </section>
     </main>

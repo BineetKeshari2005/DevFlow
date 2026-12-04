@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnalysisType {
+  PULL_REQUEST
+  ISSUE
+  COMMIT_MESSAGE
+  DAILY_REPORT
+}
+
+model User {
+  id               String            @id @default(cuid())
+  name             String?
+  email            String?           @unique
+  avatar           String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  githubConnection GitHubConnection?
+  repositories     Repository[]
+  analyses         Analysis[]
+  dailyReports     DailyReport[]
+}
+
+model GitHubConnection {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  githubUserId          String?
+  githubLogin           String?
+  encryptedAccessToken  String?
+  status                String   @default("DISCONNECTED")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Repository {
+  id            String     @id @default(cuid())
+  userId        String
+  githubRepoId  String
+  name          String
+  fullName      String
+  description   String?
+  defaultBranch String?
+  language      String?
+  visibility    String     @default("public")
+  githubUpdatedAt DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses      Analysis[]
+
+  @@unique([userId, githubRepoId])
+  @@index([userId, updatedAt])
+}
+
+model Analysis {
+  id                String       @id @default(cuid())
+  userId            String
+  repositoryId      String?
+  type              AnalysisType
+  externalReference String?
+  inputMetadata     Json?
+  result            Json
+  createdAt         DateTime     @default(now())
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository        Repository?  @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, type, createdAt])
+  @@index([repositoryId, createdAt])
+}
+
+model DailyReport {
+  id               String   @id @default(cuid())
+  userId           String
+  date             DateTime @db.Date
+  reportContent    String
+  activityMetadata Json?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}

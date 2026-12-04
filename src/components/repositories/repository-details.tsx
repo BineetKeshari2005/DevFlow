@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, GitBranch, GitFork, LoaderCircle, Star } from "lucide-react";
 import { PullRequestPanel } from "@/components/repositories/pull-request-panel";
 import { IssueExplainerPanel } from "@/components/repositories/issue-explainer-panel";
+import { CommitMessagePanel } from "@/components/repositories/commit-message-panel";
 
 type Repository = {
   repositoryId: string;
@@ -46,6 +47,7 @@ export function RepositoryDetails({ owner, repo }: { owner: string; repo: string
           </div>
           <PullRequestPanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
           <IssueExplainerPanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
+          <CommitMessagePanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
         </>}
       </div>
     </main>

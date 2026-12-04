@@ -4,29 +4,54 @@ DevFlow is a developer workflow workspace built with Next.js, TypeScript, Tailwi
 
 ## Local development
 
-Requirements: Node.js 20.9+ and npm. The dashboard shell runs without external credentials. PostgreSQL is required to apply the Prisma schema or use database-backed features in later phases.
+Requirements: Node.js 20.9+, npm, and PostgreSQL.
 
 ```bash
 npm install
 cp .env.example .env.local
+```
+
+If `.env.local` already exists, do not overwrite it; merge any missing values instead. The local development admin credentials and random session/encryption keys are already set in this workspace's ignored `.env.local` file.
+
+Set `DATABASE_URL` in `.env.local` and export the same value in your terminal for Prisma CLI commands. Start PostgreSQL, then prepare the schema and run the app:
+
+```bash
+export DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/devflow?schema=public"
+npm run db:generate
+npm run db:push
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-To prepare the local PostgreSQL database, set `DATABASE_URL` in `.env.local`, then run:
+## GitHub OAuth setup
+
+Create a GitHub OAuth App in GitHub Developer Settings. For local development, set its homepage URL to `http://localhost:3000` and its authorization callback URL to `http://localhost:3000/api/auth/github/callback`. Add the OAuth App client ID and secret to `.env.local`.
+
+DevFlow requests only the `read:user` scope. Repository browsing is read-only and filters out private repositories. The OAuth access token is encrypted before it is stored in PostgreSQL and is never returned to the browser.
+
+Generate local cryptographic secrets with:
 
 ```bash
-npm run db:generate
-npm run db:push
+openssl rand -hex 32
+openssl rand -base64 32
 ```
 
-`db:push` synchronizes the Prisma schema with the configured database. For shared or production databases, use `npm run db:migrate` to create and apply migrations instead.
+Use the hex output for `SESSION_SECRET` and the base64 output for `TOKEN_ENCRYPTION_KEY`. Keep `.env.local` private. Rotating the encryption key requires re-encrypting stored GitHub tokens first.
 
-## Phase 1 environment
+## Local admin login
 
-Only `DATABASE_URL` is defined at this stage. Copy `.env.example` and replace its placeholders with your PostgreSQL connection details. GitHub OAuth and AI provider credentials will be introduced in later phases and are not needed to run this dashboard.
+For a local demo without GitHub OAuth, set `LOCAL_ADMIN_NAME` and `LOCAL_ADMIN_PASSWORD` in `.env.local`. The local login route is disabled outside development and only accepts localhost requests. The supplied development values are `admin` and `admin123`; change the password if the development server will be accessible to anyone else. The user row is created on first sign-in, so PostgreSQL must be running and `DATABASE_URL` must be configured. `npm run dev` binds to `127.0.0.1`.
+
+## Environment variables
+
+- `DATABASE_URL` — PostgreSQL connection string.
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` — GitHub OAuth App credentials.
+- `APP_URL` — application origin, such as `http://localhost:3000`.
+- `SESSION_SECRET` — random secret of at least 32 characters for signed HTTP-only sessions.
+- `TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte AES-GCM key for GitHub tokens at rest.
+- `LOCAL_ADMIN_NAME` and `LOCAL_ADMIN_PASSWORD` — optional credentials for the localhost-only development login.
 
 ## Current scope
 
-Phase 1 provides the dark dashboard shell, feature navigation, setup and empty states, a PostgreSQL Prisma schema, and a reusable server-side Prisma client. Repository browsing is planned for Phase 2 and will start with public repositories. Authentication and AI features are not implemented yet.
+Phase 2 provides GitHub sign-in, a localhost-only manual demo login, account status, public repository synchronization, repository search, and repository detail pages. Private repository access, pull requests, issues, commits, and AI workflows are not enabled yet. The repository list is capped at 500 entries per sync to limit API requests.

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight, GitBranch, GitFork, LoaderCircle, Star } from "lucide-react";
+import { PullRequestPanel } from "@/components/repositories/pull-request-panel";
 
 type Repository = {
+  repositoryId: string;
   fullName: string;
   description: string | null;
   url: string;
@@ -41,7 +43,7 @@ export function RepositoryDetails({ owner, repo }: { owner: string; repo: string
             <div className="flex flex-wrap items-start justify-between gap-4"><div><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/10 bg-emerald-300/[0.05] px-2.5 py-1 text-[10px] text-emerald-200/75"><GitBranch size={12} /> Public repository</div><h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{repository.fullName}</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">{repository.description || "No description provided."}</p></div><a href={repository.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] px-3 py-2 text-xs text-slate-300 hover:bg-white/[0.04]">Open on GitHub <ArrowUpRight size={13} /></a></div>
             <div className="mt-7 grid gap-3 border-t border-white/[0.06] pt-6 sm:grid-cols-4"><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Visibility</p><p className="mt-1.5 text-xs font-medium text-slate-300">Public</p></div><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Primary language</p><p className="mt-1.5 text-xs font-medium text-slate-300">{repository.language || "Not detected"}</p></div><div><p className="text-[10px] uppercase tracking-wider text-slate-600">Default branch</p><p className="mt-1.5 text-xs font-medium text-slate-300">{repository.defaultBranch}</p></div><div className="flex items-end gap-4 text-xs text-slate-400"><span className="inline-flex items-center gap-1.5"><Star size={13} /> {repository.stars}</span><span className="inline-flex items-center gap-1.5"><GitFork size={13} /> {repository.forks}</span></div></div>
           </div>
-          <div className="mt-5 rounded-2xl border border-white/[0.07] bg-[#101318] p-5"><h2 className="text-sm font-semibold text-slate-200">Repository workflows</h2><p className="mt-1.5 text-xs leading-5 text-slate-500">Pull requests, issues, commits, and AI tools will be added in later phases.</p></div>
+          <PullRequestPanel repositoryId={repository.repositoryId} owner={owner} repo={repo} />
         </>}
       </div>
     </main>

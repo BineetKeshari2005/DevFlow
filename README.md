@@ -4,7 +4,7 @@ DevFlow is a developer workflow workspace built with Next.js, TypeScript, Tailwi
 
 ## Local development
 
-Requirements: Node.js 20.9+, npm, and PostgreSQL.
+Requirements: Node.js 22+, npm, and PostgreSQL. The test script uses Node's built-in TypeScript stripping support.
 
 ```bash
 npm install
@@ -51,7 +51,17 @@ For a local demo without GitHub OAuth, set `LOCAL_ADMIN_NAME` and `LOCAL_ADMIN_P
 - `SESSION_SECRET` — random secret of at least 32 characters for signed HTTP-only sessions.
 - `TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte AES-GCM key for GitHub tokens at rest.
 - `LOCAL_ADMIN_NAME` and `LOCAL_ADMIN_PASSWORD` — optional credentials for the localhost-only development login.
+- `AI_PROVIDER`, `AI_API_KEY`, `AI_API_BASE_URL`, and `AI_MODEL` — server-only structured-review provider configuration.
 
 ## Current scope
 
-Phase 2 provides GitHub sign-in, a localhost-only manual demo login, account status, public repository synchronization, repository search, and repository detail pages. Private repository access, pull requests, issues, commits, and AI workflows are not enabled yet. The repository list is capped at 500 entries per sync to limit API requests.
+Phase 2 provides GitHub sign-in, a localhost-only manual demo login, account status, public repository synchronization, repository search, and repository detail pages. Phase 3 adds pull request listing and an evidence-based AI review. The review provider is modular and currently includes an OpenAI-compatible adapter. Private repository access, issue explanations, commit messages, and daily reports are not enabled yet. The repository list is capped at 500 entries per sync, and review context is bounded to 100 files and 60,000 diff characters.
+
+## Checks
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npx next build --webpack
+```

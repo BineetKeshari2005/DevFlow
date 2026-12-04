@@ -28,6 +28,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     });
 
     return NextResponse.json({ repository: {
+      repositoryId: ownedRepository.id,
       id: String(repository.id),
       name: repository.name,
       fullName: repository.full_name,

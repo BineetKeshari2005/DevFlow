@@ -16,8 +16,46 @@ export interface AIProvider {
   generateStructured(input: { system: string; user: string }): Promise<unknown>;
 }
 
+export type AIProviderConfig = { provider: "gemini" | "openai-compatible"; apiKey: string; baseUrl: string; model: string };
+
+const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
+const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
+
+export function resolveAIProviderConfig(env: Record<string, string | undefined> = process.env): AIProviderConfig | null {
+  const requestedProvider = env.AI_PROVIDER?.trim();
+  const geminiSelected = requestedProvider === "gemini" ||
+    ((requestedProvider === undefined || requestedProvider === "" || requestedProvider === "openai-compatible") && !env.AI_API_KEY && Boolean(env.GEMINI_API_KEY));
+  if (geminiSelected) {
+    const apiKey = env.GEMINI_API_KEY || env.AI_API_KEY;
+    if (!apiKey) return null;
+    return {
+      provider: "gemini",
+      apiKey,
+      baseUrl: env.GEMINI_API_BASE_URL || GEMINI_OPENAI_BASE_URL,
+      model: env.GEMINI_MODEL || env.AI_MODEL || DEFAULT_GEMINI_MODEL,
+    };
+  }
+
+  const provider = requestedProvider || "openai-compatible";
+  if (provider !== "openai-compatible" || !env.AI_API_KEY || !env.AI_MODEL) return null;
+  return {
+    provider: "openai-compatible",
+    apiKey: env.AI_API_KEY,
+    baseUrl: env.AI_API_BASE_URL || "https://api.openai.com/v1",
+    model: env.AI_MODEL,
+  };
+}
+
 class OpenAICompatibleProvider implements AIProvider {
-  constructor(private readonly apiKey: string, private readonly baseUrl: string, private readonly model: string) {}
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+  private readonly model: string;
+
+  constructor(apiKey: string, baseUrl: string, model: string) {
+    this.apiKey = apiKey;
+    this.baseUrl = baseUrl;
+    this.model = model;
+  }
 
   async generateStructured(input: { system: string; user: string }) {
     const response = await fetch(`${this.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
@@ -49,16 +87,13 @@ class OpenAICompatibleProvider implements AIProvider {
 }
 
 export function createAIProvider(): AIProvider {
-  const providerName = process.env.AI_PROVIDER || "openai-compatible";
-  const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_MODEL;
-  const baseUrl = process.env.AI_API_BASE_URL || "https://api.openai.com/v1";
-  if (providerName !== "openai-compatible" || !apiKey || !model) throw new AIProviderNotConfiguredError();
+  const config = resolveAIProviderConfig();
+  if (!config) throw new AIProviderNotConfiguredError();
   try {
-    const url = new URL(baseUrl);
+    const url = new URL(config.baseUrl);
     if (!["https:", "http:"].includes(url.protocol) || (process.env.NODE_ENV === "production" && url.protocol !== "https:")) throw new Error();
   } catch {
     throw new AIProviderNotConfiguredError();
   }
-  return new OpenAICompatibleProvider(apiKey, baseUrl, model);
+  return new OpenAICompatibleProvider(config.apiKey, config.baseUrl, config.model);
 }

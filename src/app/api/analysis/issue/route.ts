@@ -7,9 +7,13 @@ import { AIProviderNotConfiguredError, AIProviderRequestError, createAIProvider 
 import { explainIssue } from "@/lib/ai/issue-explainer";
 import { githubErrorResponse, githubRequest } from "@/lib/github/client";
 import { GitHubIssueSchema } from "@/lib/github/issues";
+import { parsePublicGitHubItemLink } from "@/lib/github/public-links";
 import { readJsonLimited } from "@/lib/http/read-json-limited";
 
-const RequestSchema = z.object({ repositoryId: z.string().min(1).max(64), issueNumber: z.number().int().positive().max(1_000_000) });
+const OwnedRequestSchema = z.object({ repositoryId: z.string().min(1).max(64), issueNumber: z.number().int().positive().max(1_000_000) }).strict();
+const PublicLinkRequestSchema = z.object({ url: z.string().min(1).max(500) }).strict();
+const RequestSchema = z.union([OwnedRequestSchema, PublicLinkRequestSchema]);
+const PublicRepositorySchema = z.object({ id: z.number().int().positive(), full_name: z.string().min(3), private: z.boolean() });
 export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
@@ -18,7 +22,7 @@ export async function POST(request: NextRequest) {
   const requestBody = await readJsonLimited(request, 4_096);
   if (requestBody.status === "too_large") return NextResponse.json({ error: "Request is too large." }, { status: 413 });
   const body = RequestSchema.safeParse(requestBody.status === "ok" ? requestBody.value : null);
-  if (!body.success) return NextResponse.json({ error: "Choose a repository and valid issue." }, { status: 400 });
+  if (!body.success) return NextResponse.json({ error: "Paste a GitHub issue link or choose a repository and issue." }, { status: 400 });
 
   let provider;
   try {
@@ -29,17 +33,41 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const [repository, connection] = await Promise.all([
-      db.repository.findFirst({ where: { id: body.data.repositoryId, userId, visibility: "public" } }),
-      db.gitHubConnection.findUnique({ where: { userId } }),
-    ]);
-    if (!repository) return NextResponse.json({ error: "This repository is not available to your account." }, { status: 404 });
-    if (!connection?.encryptedAccessToken || connection.status !== "CONNECTED") return NextResponse.json({ error: "Connect GitHub before explaining an issue." }, { status: 409 });
+    let repositoryId: string | null = null;
+    let repositoryFullName: string;
+    let owner: string;
+    let repo: string;
+    let issueNumber: number;
+    let token: string | undefined;
 
-    const [owner, repo] = repository.fullName.split("/");
-    if (!owner || !repo) return NextResponse.json({ error: "Repository metadata is invalid." }, { status: 409 });
-    const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${body.data.issueNumber}`;
-    const issueResponse = await githubRequest(path, decryptGitHubToken(connection.encryptedAccessToken));
+    if ("url" in body.data) {
+      const link = parsePublicGitHubItemLink(body.data.url, "issue");
+      if (!link) return NextResponse.json({ error: "Use a link like https://github.com/owner/repo/issues/123." }, { status: 400 });
+      const repositoryResponse = await githubRequest(`/repos/${encodeURIComponent(link.owner)}/${encodeURIComponent(link.repo)}`);
+      const publicRepository = PublicRepositorySchema.safeParse(await repositoryResponse.json());
+      if (!publicRepository.success) return NextResponse.json({ error: "GitHub returned repository data in an unexpected format." }, { status: 502 });
+      if (publicRepository.data.private) return NextResponse.json({ error: "Only public GitHub repositories can be analyzed by link." }, { status: 404 });
+      repositoryFullName = publicRepository.data.full_name;
+      [owner, repo] = repositoryFullName.split("/");
+      issueNumber = link.number;
+    } else {
+      const [repository, connection] = await Promise.all([
+        db.repository.findFirst({ where: { id: body.data.repositoryId, userId, visibility: "public" } }),
+        db.gitHubConnection.findUnique({ where: { userId } }),
+      ]);
+      if (!repository) return NextResponse.json({ error: "This repository is not available to your account." }, { status: 404 });
+      if (!connection?.encryptedAccessToken || connection.status !== "CONNECTED") return NextResponse.json({ error: "Connect GitHub before explaining an issue." }, { status: 409 });
+      [owner, repo] = repository.fullName.split("/");
+      if (!owner || !repo) return NextResponse.json({ error: "Repository metadata is invalid." }, { status: 409 });
+      repositoryId = repository.id;
+      repositoryFullName = repository.fullName;
+      issueNumber = body.data.issueNumber;
+      token = decryptGitHubToken(connection.encryptedAccessToken);
+    }
+
+    if (!owner || !repo) return NextResponse.json({ error: "Repository metadata is invalid." }, { status: 502 });
+    const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNumber}`;
+    const issueResponse = await githubRequest(path, token);
     const parsedIssue = GitHubIssueSchema.safeParse(await issueResponse.json());
     if (!parsedIssue.success) return NextResponse.json({ error: "GitHub returned issue data in an unexpected format." }, { status: 502 });
     const issue = parsedIssue.data;
@@ -65,11 +93,12 @@ export async function POST(request: NextRequest) {
     const analysis = await db.analysis.create({
       data: {
         userId,
-        repositoryId: repository.id,
+        repositoryId,
         type: "ISSUE",
         externalReference: String(issue.number),
         inputMetadata: {
           title: issue.title,
+          repositoryFullName,
           state: issue.state,
           url: issue.html_url,
           labels: issue.labels.map((label) => label.name),
@@ -94,6 +123,7 @@ export async function POST(request: NextRequest) {
         author: issue.user?.login ?? "Unknown author",
         labels: issue.labels.map((label) => label.name),
       },
+      repositoryFullName,
       explanation,
     });
   } catch (error) {

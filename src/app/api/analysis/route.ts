@@ -6,6 +6,11 @@ import { formatAnalysisTitle } from "@/lib/analysis/history";
 
 const AnalysisTypeSchema = z.enum(["PULL_REQUEST", "ISSUE", "COMMIT_MESSAGE", "DAILY_REPORT"]);
 
+function metadataRepositoryName(metadata: unknown) {
+  if (typeof metadata !== "object" || metadata === null || !("repositoryFullName" in metadata)) return null;
+  return typeof metadata.repositoryFullName === "string" ? metadata.repositoryFullName.slice(0, 201) : null;
+}
+
 export async function GET(request: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Sign in to view your analysis history." }, { status: 401 });
@@ -31,7 +36,7 @@ export async function GET(request: NextRequest) {
       db.repository.findMany({ where: { userId }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true } }),
     ]);
     return NextResponse.json({
-      analyses: analyses.map((item) => ({ id: item.id, type: item.type, reference: item.externalReference, title: formatAnalysisTitle(item.inputMetadata, item.type, item.externalReference), createdAt: item.createdAt, repository: item.repository?.fullName ?? null })),
+      analyses: analyses.map((item) => ({ id: item.id, type: item.type, reference: item.externalReference, title: formatAnalysisTitle(item.inputMetadata, item.type, item.externalReference), createdAt: item.createdAt, repository: item.repository?.fullName ?? metadataRepositoryName(item.inputMetadata) })),
       repositories,
       hasMore: analyses.length === 100,
     }, { headers: { "Cache-Control": "private, no-store" } });

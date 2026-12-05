@@ -27,6 +27,7 @@ type Explanation = {
 
 type Analysis = {
   analysisId: string;
+  repositoryFullName: string;
   issue: Issue;
   explanation: Explanation;
 };
@@ -44,6 +45,7 @@ export function IssueExplainerPanel({ repositoryId, owner, repo }: { repositoryI
   const [explaining, setExplaining] = useState(false);
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
+  const [publicLink, setPublicLink] = useState("");
 
   async function loadIssues(nextState = state) {
     setLoading(true);
@@ -99,6 +101,27 @@ export function IssueExplainerPanel({ repositoryId, owner, repo }: { repositoryI
     }
   }
 
+  async function explainPublicLink() {
+    setSelected(null);
+    setAnalysis(null);
+    setError("");
+    setExplaining(true);
+    try {
+      const response = await fetch("/api/analysis/issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: publicLink }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not explain this public GitHub issue.");
+      setAnalysis(data);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not explain this public GitHub issue.");
+    } finally {
+      setExplaining(false);
+    }
+  }
+
   return (
     <section className="mt-5 rounded-2xl border border-white/[0.07] bg-[#101318]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
@@ -109,6 +132,13 @@ export function IssueExplainerPanel({ repositoryId, owner, repo }: { repositoryI
           </div>
           <button onClick={() => void loadIssues()} aria-label="Refresh issues" className="grid size-8 place-items-center rounded-lg border border-white/[0.08] text-slate-500 hover:bg-white/[0.04] hover:text-slate-300"><RefreshCw size={13} /></button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2 border-b border-white/[0.06] px-5 py-4">
+        <label htmlFor="public-issue-link" className="min-w-0 flex-1 text-[10px] font-medium text-slate-400">Explain a public issue from any repository
+          <input id="public-issue-link" type="url" value={publicLink} onChange={(event) => setPublicLink(event.target.value)} maxLength={500} placeholder="https://github.com/owner/repo/issues/123" className="mt-2 h-9 w-full rounded-lg border border-white/[0.08] bg-[#0b0e12] px-3 text-xs text-slate-300 outline-none placeholder:text-slate-600 focus:border-violet-300/25" />
+        </label>
+        <button onClick={() => void explainPublicLink()} disabled={explaining || !publicLink.trim()} className="h-9 rounded-lg border border-violet-300/15 bg-violet-300/[0.07] px-3 text-[10px] font-semibold text-violet-200 hover:bg-violet-300/[0.12] disabled:cursor-wait disabled:opacity-40">Explain public link</button>
       </div>
 
       {loading ? <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-500"><LoaderCircle size={14} className="animate-spin" /> Loading {state} issues…</div> : listError ? <div className="px-5 py-9 text-center"><p className="text-xs text-amber-200/80">{listError}</p>{listError.includes("Connect GitHub") && <a href="/api/auth/github" className="mt-3 inline-flex rounded-lg bg-violet-500 px-3 py-2 text-[11px] font-semibold text-white">Connect GitHub</a>}</div> : issues.length === 0 ? <div className="px-5 py-10 text-center"><CircleHelp className="mx-auto mb-2 text-slate-600" size={18} /><p className="text-xs text-slate-400">No {state} issues found.</p></div> : (
@@ -123,7 +153,7 @@ export function IssueExplainerPanel({ repositoryId, owner, repo }: { repositoryI
       {error && <div role="alert" className="mx-5 mb-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] px-3 py-2.5 text-xs text-amber-100/80">{error}</div>}
       {explaining && <div className="mx-5 mb-5 flex items-center gap-2 rounded-xl border border-violet-300/10 bg-violet-300/[0.04] p-4 text-xs text-violet-100/80"><LoaderCircle size={14} className="animate-spin" /> Reading the issue details and preparing an implementation guide…</div>}
       {analysis && <div className="border-t border-white/[0.06] p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-violet-200"><Sparkles size={13} /> AI explanation · Issue #{analysis.issue.number}</div><h3 className="mt-2 text-sm font-semibold text-slate-200">{analysis.explanation.simpleExplanation}</h3></div><span className="rounded-full border border-white/[0.08] px-2 py-1 text-[9px] text-slate-500">Saved to analysis history</span></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-violet-200"><Sparkles size={13} /> AI explanation · {analysis.repositoryFullName} · Issue #{analysis.issue.number}</div><h3 className="mt-2 text-sm font-semibold text-slate-200">{analysis.explanation.simpleExplanation}</h3></div><span className="rounded-full border border-white/[0.08] px-2 py-1 text-[9px] text-slate-500">Saved to analysis history</span></div>
         <div className="mt-4 rounded-xl border border-white/[0.06] bg-[#0d1015] p-4"><div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wider text-slate-500"><CircleHelp size={12} /> From GitHub</div><p className="mt-2 text-[11px] leading-5 text-slate-400">{analysis.issue.body || "No issue description was provided."}</p><div className="mt-3 flex flex-wrap gap-1.5">{analysis.issue.labels.map((label) => <span key={label} className="rounded border border-white/[0.08] px-2 py-1 text-[9px] text-slate-500">{label}</span>)}</div></div>
         <div className="mt-4 rounded-xl border border-violet-300/[0.08] bg-violet-300/[0.025] p-4"><div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wider text-violet-200"><ClipboardList size={12} /> What needs to be done</div><p className="mt-2 text-[11px] leading-5 text-slate-300">{analysis.explanation.requiredWork}</p></div>
         <div className="mt-4 rounded-xl border border-amber-300/10 bg-amber-300/[0.025] p-4"><div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wider text-amber-200/80"><TriangleAlert size={12} /> Possible root cause · hypothesis</div><p className="mt-2 text-[11px] leading-5 text-slate-400">{analysis.explanation.rootCauseHypothesis || "The issue text does not provide enough information for a useful root-cause hypothesis."}</p></div>
